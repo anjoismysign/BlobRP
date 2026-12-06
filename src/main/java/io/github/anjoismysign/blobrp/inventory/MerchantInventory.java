@@ -8,9 +8,10 @@ import io.github.anjoismysign.bloblib.inventory.MetaBlobInventoryTracker;
 import io.github.anjoismysign.bloblib.inventory.MetaInventoryButton;
 import io.github.anjoismysign.bloblib.listener.SimpleEventListener;
 import io.github.anjoismysign.bloblib.translatable.TranslatableBlock;
-import io.github.anjoismysign.bloblib.utility.TextColor;
 import io.github.anjoismysign.blobrp.director.RPManagerDirector;
 import io.github.anjoismysign.blobrp.entity.ShopArticle;
+import io.github.anjoismysign.blobrp.merchant.BedrockMerchantForm;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -56,7 +57,7 @@ public class MerchantInventory {
             if (merchantsView.register()) {
                 TranslatableBlock block = BlobLibTranslatableAPI.getInstance().getTranslatableBlock(merchantsView.value(), locale);
                 List<String> parseLore = block.get()
-                        .stream().map(TextColor::PARSE)
+                        .stream()
                         .map(s -> s.replace("%format%",
                                 BlobLibEconomyAPI.getInstance().getElasticEconomy()
                                         .map(buyingCurrency)
@@ -65,6 +66,7 @@ public class MerchantInventory {
                 ItemMeta itemMeta = itemStack.getItemMeta();
                 if (itemMeta == null) {
                     button.setDisplay(itemStack, inventory);
+                    return;
                 }
                 if (itemMeta.hasLore()) {
                     List<String> lore = itemMeta.getLore();
@@ -83,8 +85,20 @@ public class MerchantInventory {
         return tracker;
     }
 
+    /**
+     * Opens this merchant. Bedrock Edition players (through Floodgate)
+     * receive a form instead of the chest inventory.
+     *
+     * @param player the player to open it for
+     */
     public void open(@NotNull Player player) {
         Objects.requireNonNull(player);
+        // Checked here, not in BedrockMerchantForm: loading that class needs Floodgate
+        if (Bukkit.getPluginManager().isPluginEnabled("floodgate")
+                && BedrockMerchantForm.isBedrockPlayer(player)
+                && BedrockMerchantForm.send(director, this, player)) {
+            return;
+        }
         player.openInventory(tracker.getInventory().getInventory());
     }
 

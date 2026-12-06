@@ -93,33 +93,7 @@ public class MerchantManager extends RPManager {
                             ShopArticle article = isLinked(button);
                             if (article == null)
                                 return;
-                            double price = article.getBuyPrice();
-                            BlobMessage notEnough = BlobLibMessageAPI.getInstance()
-                                    .getMessage("Economy.Not-Enough", player);
-                            Optional<String> buyingCurrency = article.getBuyingCurrency();
-                            IdentityEconomy economy = BlobLibEconomyAPI.getInstance().getElasticEconomy().map(buyingCurrency);
-                            double balance = economy.getBalance(player);
-                            if (balance < price) {
-                                double missing = price - balance;
-                                BlobMessage message = notEnough
-                                        .modder()
-                                        .replace("%display%", economy.format(missing))
-                                        .get();
-                                ShopArticleSellEvent event = new ShopArticleSellEvent(
-                                        new ShopArticleTransaction(article, 1),
-                                        player, TransactionType.SELL, TransactionStatus.NOT_ENOUGH_MONEY,
-                                        false, boughtMessage, "Economy.Not-Enough", message, null,
-                                        price);
-                                Bukkit.getPluginManager().callEvent(event);
-                                if (event.isCancelled()) {
-                                    return;
-                                }
-                                if (event.getNotEnoughMessage() != null)
-                                    event.getNotEnoughMessage().handle(player);
-                                player.closeInventory();
-                                return;
-                            }
-                            handleSale(economy, player, price, article);
+                            purchase(player, article);
                         }
                         default -> {
                             BlobLibMessageAPI.getInstance().getMessage("System.Error").handle(player);
@@ -129,6 +103,43 @@ public class MerchantManager extends RPManager {
                 });
             });
         });
+    }
+
+    /**
+     * Sells one unit of the article to the player, charging its buy price.
+     * Used by both the Java inventory and the Bedrock form.
+     *
+     * @param player  the buyer
+     * @param article the article being bought
+     */
+    public void purchase(@NotNull Player player, @NotNull ShopArticle article) {
+        double price = article.getBuyPrice();
+        BlobMessage notEnough = BlobLibMessageAPI.getInstance()
+                .getMessage("Economy.Not-Enough", player);
+        Optional<String> buyingCurrency = article.getBuyingCurrency();
+        IdentityEconomy economy = BlobLibEconomyAPI.getInstance().getElasticEconomy().map(buyingCurrency);
+        double balance = economy.getBalance(player);
+        if (balance < price) {
+            double missing = price - balance;
+            BlobMessage message = notEnough
+                    .modder()
+                    .replace("%display%", economy.format(missing))
+                    .get();
+            ShopArticleSellEvent event = new ShopArticleSellEvent(
+                    new ShopArticleTransaction(article, 1),
+                    player, TransactionType.SELL, TransactionStatus.NOT_ENOUGH_MONEY,
+                    false, boughtMessage, "Economy.Not-Enough", message, null,
+                    price);
+            Bukkit.getPluginManager().callEvent(event);
+            if (event.isCancelled()) {
+                return;
+            }
+            if (event.getNotEnoughMessage() != null)
+                event.getNotEnoughMessage().handle(player);
+            player.closeInventory();
+            return;
+        }
+        handleSale(economy, player, price, article);
     }
 
     private void handleSale(@NotNull IdentityEconomy economy,

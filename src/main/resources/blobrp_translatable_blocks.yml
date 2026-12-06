@@ -3,6 +3,9 @@ BlobRP:
     Block:
       - ''
       - '&7Price &f%format%'
+  Bedrock-Merchants-View-Information:
+    Block:
+      - Click an item to buy it
 PhatLoots:
   Loot:
     Block:

@@ -10,6 +10,7 @@ softdepend:
   - DecentHolograms
   - FancyHolograms
   - PhatLoots
+  - floodgate
 loadbefore:
   - BlobTycoon
 commands:

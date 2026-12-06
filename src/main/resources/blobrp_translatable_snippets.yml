@@ -9,6 +9,8 @@ BlobRP:
     Snippet: Pressure
   Depth-Rating:
     Snippet: Depth Rating
+  Bedrock-Merchants-View:
+    Snippet: '&7Price &f%format%'
 PhatLoots:
   Loot:
     Snippet: '&e&lLOOT CRATE'
