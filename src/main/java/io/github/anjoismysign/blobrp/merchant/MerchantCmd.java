@@ -69,8 +69,9 @@ public class MerchantCmd implements CommandExecutor, TabCompleter {
             }
         }
         MerchantInventory inventory = director.getMerchantManager().getMerchant(key, player);
-        if (inventory == null)
+        if (inventory == null) {
             throw new NullPointerException("MerchantInventory is null");
+        }
         inventory.open(player);
         return true;
     }

@@ -2,7 +2,9 @@ package io.github.anjoismysign.blobrp.inventory;
 
 import io.github.anjoismysign.anjo.entities.Result;
 import io.github.anjoismysign.bloblib.api.BlobLibEconomyAPI;
+import io.github.anjoismysign.bloblib.api.BlobLibInventoryAPI;
 import io.github.anjoismysign.bloblib.api.BlobLibTranslatableAPI;
+import io.github.anjoismysign.bloblib.inventory.InventoryBuilderCarrier;
 import io.github.anjoismysign.bloblib.inventory.MetaBlobInventory;
 import io.github.anjoismysign.bloblib.inventory.MetaBlobInventoryTracker;
 import io.github.anjoismysign.bloblib.inventory.MetaInventoryButton;
@@ -16,6 +18,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -26,19 +29,22 @@ public class MerchantInventory {
     @NotNull
     private final RPManagerDirector director;
     @NotNull
-    private final MetaBlobInventoryTracker tracker;
+    private final String identifier;
+    @NotNull
+    private final MetaBlobInventory parsedInventory;
 
     public static String META() {
         return META;
     }
 
     public MerchantInventory(@NotNull RPManagerDirector director,
-                             @NotNull MetaBlobInventoryTracker tracker) {
+                             @NotNull String identifier,
+                             @NotNull InventoryBuilderCarrier<MetaInventoryButton> carrier) {
         this.director = director;
-        this.tracker = tracker;
-        String locale = tracker.getLocale();
-        MetaBlobInventory inventory = tracker.getInventory();
-        inventory.getButtonManager().getAllButtons().forEach(button -> {
+        this.identifier = identifier;
+        String locale = carrier.locale();
+        parsedInventory = MetaBlobInventory.fromInventoryBuilderCarrier(carrier);
+        parsedInventory.getButtonManager().getAllButtons().forEach(button -> {
             if (!button.hasMeta()) {
                 return;
             }
@@ -65,7 +71,7 @@ public class MerchantInventory {
                         .toList();
                 ItemMeta itemMeta = itemStack.getItemMeta();
                 if (itemMeta == null) {
-                    button.setDisplay(itemStack, inventory);
+                    button.setDisplay(itemStack, parsedInventory);
                     return;
                 }
                 if (itemMeta.hasLore()) {
@@ -77,12 +83,12 @@ public class MerchantInventory {
                 }
                 itemStack.setItemMeta(itemMeta);
             }
-            button.setDisplay(itemStack, inventory);
+            button.setDisplay(itemStack, parsedInventory);
         });
     }
 
-    public MetaBlobInventoryTracker getTracker() {
-        return tracker;
+    public MetaBlobInventory getParsedInventory(){
+        return parsedInventory;
     }
 
     /**
@@ -99,7 +105,17 @@ public class MerchantInventory {
                 && BedrockMerchantForm.send(director, this, player)) {
             return;
         }
-        player.openInventory(tracker.getInventory().getInventory());
+
+        @Nullable MetaBlobInventoryTracker tracker = BlobLibInventoryAPI.getInstance().trackMetaInventory(player, identifier);
+        if (tracker == null){
+            return;
+        }
+        MetaBlobInventory liveInventory = tracker.getInventory();
+        parsedInventory.getButtonManager().getAllButtons().forEach(parsedButton -> {
+            String key = parsedButton.getKey();
+            MetaInventoryButton liveButton = Objects.requireNonNull(liveInventory.getButton(key), "liveButton should exist since liveInventory and parsed buttonManager are based on the same InventoryBuilderCarrier");
+            liveButton.setDisplay(liveInventory.getDefaultButton(key), liveInventory);
+        });
     }
 
     public Result<ShopArticle> isLinked(MetaInventoryButton button) {

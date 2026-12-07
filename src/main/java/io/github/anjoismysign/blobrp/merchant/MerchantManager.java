@@ -4,8 +4,8 @@ import io.github.anjoismysign.anjo.entities.Result;
 import io.github.anjoismysign.bloblib.api.BlobLibEconomyAPI;
 import io.github.anjoismysign.bloblib.api.BlobLibInventoryAPI;
 import io.github.anjoismysign.bloblib.api.BlobLibMessageAPI;
+import io.github.anjoismysign.bloblib.inventory.InventoryBuilderCarrier;
 import io.github.anjoismysign.bloblib.inventory.InventoryDataRegistry;
-import io.github.anjoismysign.bloblib.inventory.MetaBlobInventoryTracker;
 import io.github.anjoismysign.bloblib.inventory.MetaInventoryButton;
 import io.github.anjoismysign.bloblib.manager.MetaInventoryShard;
 import io.github.anjoismysign.bloblib.message.BlobMessage;
@@ -49,11 +49,12 @@ public class MerchantManager extends RPManager {
     public MerchantInventory getMerchant(@NotNull String identifier, @NotNull Player player) {
         Objects.requireNonNull(identifier);
         Objects.requireNonNull(player);
-        MetaBlobInventoryTracker tracker = BlobLibInventoryAPI.getInstance()
-                .trackMetaInventory(player, identifier);
-        if (tracker == null)
+        String locale = player.getLocale();
+        @Nullable InventoryBuilderCarrier<MetaInventoryButton> carrier = BlobLibInventoryAPI.getInstance().getMetaInventoryBuilderCarrier(identifier, locale);
+        if (carrier == null){
             return null;
-        return new MerchantInventory(getManagerDirector(), tracker);
+        }
+        return new MerchantInventory(getManagerDirector(), identifier, carrier);
     }
 
     public void reload() {
