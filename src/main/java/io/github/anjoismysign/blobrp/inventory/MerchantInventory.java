@@ -4,7 +4,6 @@ import io.github.anjoismysign.anjo.entities.Result;
 import io.github.anjoismysign.bloblib.api.BlobLibEconomyAPI;
 import io.github.anjoismysign.bloblib.api.BlobLibInventoryAPI;
 import io.github.anjoismysign.bloblib.api.BlobLibTranslatableAPI;
-import io.github.anjoismysign.bloblib.inventory.InventoryBuilderCarrier;
 import io.github.anjoismysign.bloblib.inventory.MetaBlobInventory;
 import io.github.anjoismysign.bloblib.inventory.MetaBlobInventoryTracker;
 import io.github.anjoismysign.bloblib.inventory.MetaInventoryButton;
@@ -20,6 +19,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -30,65 +30,20 @@ public class MerchantInventory {
     private final RPManagerDirector director;
     @NotNull
     private final String identifier;
-    @NotNull
-    private final MetaBlobInventory parsedInventory;
 
     public static String META() {
         return META;
     }
 
     public MerchantInventory(@NotNull RPManagerDirector director,
-                             @NotNull String identifier,
-                             @NotNull InventoryBuilderCarrier<MetaInventoryButton> carrier) {
-        this.director = director;
-        this.identifier = identifier;
-        String locale = carrier.locale();
-        parsedInventory = MetaBlobInventory.fromInventoryBuilderCarrier(carrier);
-        parsedInventory.getButtonManager().getAllButtons().forEach(button -> {
-            if (!button.hasMeta()) {
-                return;
-            }
-            if (!button.getMeta().equals(META)) {
-                return;
-            }
-            Result<ShopArticle> result = isLinked(button);
-            if (!result.isValid()) {
-                return;
-            }
-            ShopArticle article = result.value();
-            ItemStack itemStack = article.cloneDisplay(locale, 1);
-            Optional<String> buyingCurrency = article.getBuyingCurrency();
-            double price = article.getBuyPrice();
-            SimpleEventListener<String> merchantsView = director.getConfigManager().merchantsView();
-            if (merchantsView.register()) {
-                TranslatableBlock block = BlobLibTranslatableAPI.getInstance().getTranslatableBlock(merchantsView.value(), locale);
-                List<String> parseLore = block.get()
-                        .stream()
-                        .map(s -> s.replace("%format%",
-                                BlobLibEconomyAPI.getInstance().getElasticEconomy()
-                                        .map(buyingCurrency)
-                                        .format(price)))
-                        .toList();
-                ItemMeta itemMeta = itemStack.getItemMeta();
-                if (itemMeta == null) {
-                    button.setDisplay(itemStack, parsedInventory);
-                    return;
-                }
-                if (itemMeta.hasLore()) {
-                    List<String> lore = itemMeta.getLore();
-                    lore.addAll(parseLore);
-                    itemMeta.setLore(lore);
-                } else {
-                    itemMeta.setLore(parseLore);
-                }
-                itemStack.setItemMeta(itemMeta);
-            }
-            button.setDisplay(itemStack, parsedInventory);
-        });
+                             @NotNull String identifier) {
+        this.director = Objects.requireNonNull(director);
+        this.identifier = Objects.requireNonNull(identifier);
     }
 
-    public MetaBlobInventory getParsedInventory(){
-        return parsedInventory;
+    @NotNull
+    public String getIdentifier() {
+        return identifier;
     }
 
     /**
@@ -107,15 +62,52 @@ public class MerchantInventory {
         }
 
         @Nullable MetaBlobInventoryTracker tracker = BlobLibInventoryAPI.getInstance().trackMetaInventory(player, identifier);
-        if (tracker == null){
+        if (tracker == null) {
             return;
         }
         MetaBlobInventory liveInventory = tracker.getInventory();
-        parsedInventory.getButtonManager().getAllButtons().forEach(parsedButton -> {
-            String key = parsedButton.getKey();
-            MetaInventoryButton liveButton = Objects.requireNonNull(liveInventory.getButton(key), "liveButton should exist since liveInventory and parsed buttonManager are based on the same InventoryBuilderCarrier");
-            liveButton.setDisplay(liveInventory.getDefaultButton(key), liveInventory);
+        String liveLocale = tracker.getLocale();
+        liveInventory.getButtonManager().getAllButtons().forEach(button -> {
+            if (!button.hasMeta() || !button.getMeta().equals(META)) {
+                return;
+            }
+            Result<ShopArticle> result = isLinked(button);
+            if (!result.isValid()) {
+                return;
+            }
+            button.setDisplay(buildDisplay(result.value(), liveLocale), liveInventory);
         });
+    }
+
+    /**
+     * Builds the chest-inventory display of an article: its item plus the
+     * merchants-view price lore, when enabled.
+     */
+    @NotNull
+    private ItemStack buildDisplay(@NotNull ShopArticle article, @NotNull String locale) {
+        ItemStack itemStack = article.cloneDisplay(locale, 1);
+        SimpleEventListener<String> merchantsView = director.getConfigManager().merchantsView();
+        if (!merchantsView.register()) {
+            return itemStack;
+        }
+        ItemMeta itemMeta = itemStack.getItemMeta();
+        if (itemMeta == null) {
+            return itemStack;
+        }
+        Optional<String> buyingCurrency = article.getBuyingCurrency();
+        String price = BlobLibEconomyAPI.getInstance().getElasticEconomy()
+                .map(buyingCurrency)
+                .format(article.getBuyPrice());
+        TranslatableBlock block = BlobLibTranslatableAPI.getInstance().getTranslatableBlock(merchantsView.value(), locale);
+        List<String> parseLore = block.get()
+                .stream()
+                .map(s -> s.replace("%format%", price))
+                .toList();
+        List<String> lore = itemMeta.hasLore() ? new ArrayList<>(itemMeta.getLore()) : new ArrayList<>();
+        lore.addAll(parseLore);
+        itemMeta.setLore(lore);
+        itemStack.setItemMeta(itemMeta);
+        return itemStack;
     }
 
     public Result<ShopArticle> isLinked(MetaInventoryButton button) {

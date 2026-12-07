@@ -57,8 +57,8 @@ public final class BedrockMerchantForm {
     public static boolean send(@NotNull RPManagerDirector director,
                                @NotNull MerchantInventory merchant,
                                @NotNull Player player) {
-        MetaBlobInventory inventory = merchant.getParsedInventory();
-        String locale = inventory.getLocale();
+        String locale = player.getLocale();
+        MetaBlobInventory inventory = MetaBlobInventory.ofKeyOrThrow(merchant.getIdentifier(), locale);
 
         List<MetaInventoryButton> buttons = new ArrayList<>(inventory.getButtonManager().getAllButtons());
         buttons.sort(Comparator.comparingInt(button -> {
