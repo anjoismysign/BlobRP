@@ -55,12 +55,12 @@ public final class BedrockMerchantForm {
      * @return true if Floodgate accepted the form
      */
     public static boolean send(@NotNull RPManagerDirector director,
-                               @NotNull MerchantInventory merchant,
+                               @NotNull MerchantInventory merchantInventory,
                                @NotNull Player player) {
         String locale = player.getLocale();
-        MetaBlobInventory inventory = MetaBlobInventory.ofKeyOrThrow(merchant.getIdentifier(), locale);
+        MetaBlobInventory metaBlobInventory = MetaBlobInventory.ofKeyOrThrow(merchantInventory.getIdentifier(), locale);
 
-        List<MetaInventoryButton> buttons = new ArrayList<>(inventory.getButtonManager().getAllButtons());
+        List<MetaInventoryButton> buttons = new ArrayList<>(metaBlobInventory.getButtonManager().getAllButtons());
         buttons.sort(Comparator.comparingInt(button -> {
             int minimum = Integer.MAX_VALUE;
             for (int slot : button.getSlots()) {
@@ -73,21 +73,26 @@ public final class BedrockMerchantForm {
 
         List<String> articleKeys = new ArrayList<>();
         String information;
-        @Nullable TranslatableBlock informationBlock = BlobLibTranslatableAPI.getInstance().getTranslatableBlock("BlobRP.Bedrock-Merchants-View-Information", locale);
-        if (informationBlock == null){
-            BlobRP.getInstance().getLogger().severe("'BlobRP.Bedrock-Merchants-View-Information' is not a TranslatableBlock!");
-            information = "";
+        @Nullable String content = metaBlobInventory.getForm().content();
+        if (content != null){
+            information = content;
         } else {
-            information = String.join("\n", informationBlock.get());
+            @Nullable TranslatableBlock informationBlock = BlobLibTranslatableAPI.getInstance().getTranslatableBlock("BlobRP.Bedrock-Merchants-View-Information", locale);
+            if (informationBlock == null) {
+                BlobRP.getInstance().getLogger().severe("'BlobRP.Bedrock-Merchants-View-Information' is not a TranslatableBlock!");
+                information = "";
+            } else {
+                information = String.join("\n", informationBlock.get());
+            }
         }
         SimpleForm.Builder builder = SimpleForm.builder()
-                .title(inventory.getTitle())
+                .title(metaBlobInventory.getTitle())
                 .content(information);
         buttons.forEach(button->{
             if (!button.hasMeta() || !button.getMeta().equals(MerchantInventory.META())) {
                 return;
             }
-            Result<ShopArticle> result = merchant.isLinked(button);
+            Result<ShopArticle> result = merchantInventory.isLinked(button);
             if (!result.isValid()) {
                 return;
             }
